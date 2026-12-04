@@ -30,10 +30,11 @@ By fusing natural-language self-expression (`20,000` TF-IDF unigrams/bigrams) wi
 ---
 
 ## 📁 Repository Structure
-- `app.py` — Main Streamlit interface (Intake, Tailored Relief & Calm Space, 2-Week Recovery Tracker, Benchmarks)
+- `app.py` — Main Streamlit interface (25-Question Assessment, Remedies & Calm Space, 2-Week Progress & Baseline, Conditions Guide & Contact Us)
 - `questionnaire_engine.py` — 25-question scoring, deterministic narrative synthesis & 15-biomarker derivation
 - `disorder_guide.py` — Disorder-specific effects, evidence-informed coping plans & biometric safety flags
-- `ui_theme.py` — Adaptive calming themes (`Serene Hope`, `Awareness`, `Mindscape Cloud`) & UI components
+- `ui_theme.py` — Adaptive botanical & calming themes (`Fresh Botanical Studio`, `Serene Hope`, `Awareness`, `Mindscape Cloud`) & UI components
+- `.streamlit/config.toml` — Streamlit light botanical theme defaults (`#EAF7B2` / `#FFFFFF` / `#13443C` / `#13201E`)
 - `combined_full_pipeline.joblib` / `structured_only_pipeline.joblib` / `text_only_pipeline.joblib` — Exported trained pipelines
 - `experiment_results.csv` / `model_metadata.json` / `checkins_history.json` — Benchmark logs, metadata & persistent demo tracking
 - `paper_figures/` & `ieee_figures/` — Evaluation plots, confusion matrices, and architecture diagrams
