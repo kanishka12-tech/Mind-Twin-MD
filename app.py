@@ -1,3 +1,4 @@
+from urllib.parse import quote
 import json
 import time
 import warnings
@@ -23,7 +24,7 @@ from disorder_guide import (
     seed_two_week_demo,
 )
 from questionnaire_engine import QUESTIONS, evaluate_questionnaire, sensors_to_dataframe
-from ui_theme import THEMES, apply_adaptive_theme
+from ui_theme import THEMES, apply_adaptive_theme, render_lemon_hero
 
 warnings.filterwarnings("ignore")
 
@@ -654,89 +655,149 @@ def render_tab_two_week_progress(latest_result):
         st.dataframe(pd.DataFrame(checkins), use_container_width=True, hide_index=True)
 
 
-def render_tab_model_overview(results_df, latest_result):
-    """Tab 4: Model Overview, Benchmarks, Colab Evidence + How Disorders Are Determined at the bottom."""
-    st.subheader("🔬 Model Overview, Colab Evidence & Benchmarks")
-    st.markdown(
-        """
-        **Why MindTwin-MD?** Traditional screening and most ML papers inspect **one modality** (text alone or sensors alone)
-        and **one disorder** at a time. MindTwin-MD fuses **20,000 TF-IDF text features** with **15 sleep/activity biomarkers**
-        and **occupation** (`20,017` features total) into balanced Multinomial Logistic Regression (`C=10`) under a strict
-        zero-leakage `StratifiedGroupKFold` split (`1,262 train / 471 val / 367 test`, `0` overlapping texts).
-        """
+CONTACT_FILE = APP_DIR / "contact_messages.json"
+CONTACT_EMAIL = "kanishkagoyal.dev@gmail.com"
+
+
+def _save_contact_message(name: str, sender_email: str, topic: str, message: str):
+    """Persist user contact messages locally while avoiding duplicate empty entries."""
+    existing = []
+    if CONTACT_FILE.exists():
+        try:
+            existing = json.loads(CONTACT_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            existing = []
+    existing.append(
+        {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "name": name.strip() or "Anonymous",
+            "email": sender_email.strip(),
+            "topic": topic,
+            "message": message.strip(),
+        }
+    )
+    CONTACT_FILE.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+
+
+def render_tab_conditions_and_contact(latest_result):
+    """Tab 4: Plain-language guide to mental wellness conditions, how they affect you, and Contact Us."""
+    st.subheader("📚 Understanding Mental Wellness Conditions & How They Affect You")
+    st.caption(
+        "Explore clear, non-judgmental guides explaining what each condition is, how it affects your mind, "
+        "sleep, body, and daily life, and supportive first steps you can take."
     )
 
-    st.markdown("### 📊 1. Literature Re-Implementations vs. Proposed Models (Colab Verified)")
-    if results_df is not None:
-        st.dataframe(results_df, use_container_width=True, hide_index=True)
-
-    e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Combined LR Test F1", "0.6892", delta="+4.7% vs DistilBERT")
-    e2.metric("Balanced RF Val F1", "0.6329", delta="Best Validation")
-    e3.metric("Confident Acc (th=0.6)", "96.0%", delta="55% coverage")
-    e4.metric("Privacy (No Occupation)", "0.6971", delta="Zero loss")
-
-    col_a, col_b = st.columns(2)
-    comp_img = APP_DIR / "model_comparison.png"
-    cm_img = APP_DIR / "confusion_matrices.png"
-    if comp_img.exists():
-        col_a.image(str(comp_img), caption="Colab Export: Literature Baselines vs. Proposed Models")
-    if cm_img.exists():
-        col_b.image(str(cm_img), caption="Colab Export: Test Confusion Matrices (Combined LR vs. Balanced RF)")
-
-    st.markdown(
-        """
-        ### 🧪 2. Key Colab Ablations & Safety Evidence
-        * **Fusion Ablation:** Text-only LR (`0.4595`) and Sensors-only Balanced RF (`0.6660`) both trail Multimodal Fusion (`0.6892`).
-        * **Cross-Source Contradiction Detection:** When text and sensor predictors disagree (`55.0%` of cases), Combined LR accuracy drops from **79.1%** (agree) to **69.1%** (disagree).
-        * **Explainability:** Top global structured driver is `sl_sleep_efficiency` (`0.1813`), followed by `sl_sleep_duration` (`0.0925`).
-        * **Synthetic-Data Transparency:** Dataset (`2,100` rows) includes `synthetic_prototype`, `synthetic_insomnia`, and `synthetic_ptsd`, with `192` conflicting text groups audited and isolated by grouped splitting.
-        """
+    condition_keys = list(DISORDER_PROFILES.keys())
+    default_key = latest_result["pred_class"] if latest_result is not None and latest_result["pred_class"] in condition_keys else "anxiety"
+    selected_key = st.selectbox(
+        "Choose a condition to explore in detail:",
+        condition_keys,
+        index=condition_keys.index(default_key),
+        format_func=lambda k: f"{DISORDER_PROFILES[k]['emoji']} {DISORDER_PROFILES[k]['title']} ({DISORDER_PROFILES[k]['priority']})",
     )
+
+    prof = DISORDER_PROFILES[selected_key]
+    st.markdown(
+        f"""<div class="mindtwin-hero">
+<h2>{prof['emoji']} {prof['title']}</h2>
+<p>"{prof['affirmation']}"</p>
+</div>""",
+        unsafe_allow_html=True,
+    )
+
+    info_col, img_col = st.columns([1.65, 1.0])
+    with info_col:
+        st.markdown("#### 🧠 How It Affects Your Mind, Sleep & Daily Life")
+        for eff in prof["effects"]:
+            st.write(eff)
+
+        st.markdown("#### ⚠️ Why Early Attention Matters")
+        for r in prof["risks"]:
+            st.write(f"- {r}")
+
+        st.markdown("#### 🌱 Gentle Daily Steps That Help")
+        for step in prof["self_care_steps"]:
+            st.write(f"- {step}")
+
+        st.info(f"🩺 **When to Seek Professional Care:** {prof['when_to_seek_help']}")
+
+    with img_col:
+        signs_img = ASSETS_DIR / "seeing_the_signs.jpg"
+        if signs_img.exists():
+            st.image(str(signs_img), caption="Recognizing early signs across emotions, sleep, and daily habits.")
+        st.markdown(
+            f"""<div class="mindtwin-calm-card">
+<b>Recommended Calming Tool:</b><br>{prof['recommended_tool']}<br><br>
+<b>Need Support Now?</b><br>Open <b>Tab 2</b> for interactive breathing timers and grounding checklists.
+</div>""",
+            unsafe_allow_html=True,
+        )
 
     st.divider()
-    st.subheader("🧬 3. How MindTwin-MD Determines All 7 Disorders (Live Logic)")
+    st.markdown("#### 📖 Quick Guide Across All 7 Wellness States")
+    for k, p in DISORDER_PROFILES.items():
+        with st.expander(f"{p['emoji']} {p['title']} — {p['priority']}", expanded=False):
+            st.markdown(f"*{p['affirmation']}*")
+            c_e, c_r = st.columns(2)
+            with c_e:
+                st.markdown("**How It Affects You:**")
+                for eff in p["effects"]:
+                    st.write(eff)
+            with c_r:
+                st.markdown("**Potential Risks & Helpful Care:**")
+                for rk in p["risks"]:
+                    st.write(f"- {rk}")
+                st.write(f"- **Support:** {p['when_to_seek_help']}")
 
-    if latest_result is not None:
-        pred = latest_result["pred_class"]
-        prof = DISORDER_PROFILES[pred]
-        s = latest_result["sensors"]
-        st.success(
-            f"**Currently Determined Disorder:** {prof['emoji']} **{prof['title']}** "
-            f"(Confidence: **{latest_result['confidence']:.1%}**, Risk: **{latest_result['risk_score']}/100**, "
-            f"Sleep: **{s['sleep_duration']}h** @ **{s['sleep_efficiency']:.2f}** eff, Steps: **{s['steps']:,}**)"
+    st.divider()
+    st.subheader("💌 Contact Us via Email & Send a Message")
+    st.caption("Have questions, feedback, or suggestions to improve MindTwin-MD? Reach us by email or leave a message below.")
+
+    c_left, c_right = st.columns([1.0, 1.35], gap="large")
+    with c_left:
+        st.markdown(
+            f"""<div class="mindtwin-calm-card">
+<h4 style="margin-top:0;">📧 Direct Email Support</h4>
+<p>Write to our team anytime for feedback, wellness resource ideas, or technical help:</p>
+<p><b>Email:</b> <a href="mailto:{CONTACT_EMAIL}?subject=MindTwin-MD%20Inquiry">{CONTACT_EMAIL}</a></p>
+<p><b>GitHub:</b> <a href="https://github.com/kanishka12-tech/Mind-Twin-MD" target="_blank">kanishka12-tech/Mind-Twin-MD</a></p>
+</div>""",
+            unsafe_allow_html=True,
         )
-        ex1, ex2 = st.columns(2)
-        with ex1:
-            st.markdown("**Top Words Driving Current Prediction:**")
-            if latest_result["top_words"]:
-                for w, v in latest_result["top_words"]:
-                    st.write(f"- `{w}` ({v:+.3f})")
-            else:
-                st.write("No matched text n-grams (or sensors-only mode).")
-        with ex2:
-            st.markdown("**Top Sensors Driving Current Prediction:**")
-            for feat, v in latest_result["top_sensors"]:
-                st.write(f"- `{feat}` ({v:+.3f})")
+        st.warning(
+            "🆘 **Need Urgent Support Right Now?** Email is only for feedback and general questions. "
+            "If you feel unsafe or in crisis, please call **14416 / 112** (India), **988** (US/Canada), or **111** (UK)."
+        )
 
-    im1, im2 = st.columns(2)
-    wc_img = ASSETS_DIR / "disorder_wordcloud.jpg"
-    signs_img = ASSETS_DIR / "seeing_the_signs.jpg"
-    if wc_img.exists():
-        im1.image(str(wc_img), caption="Multi-disorder landscape screened simultaneously by MindTwin-MD.")
-    if signs_img.exists():
-        im2.image(str(signs_img), caption="Overlapping warning signs detected across text and behavioral biometrics.")
-
-    rows = [
-        {
-            "Condition": f"{p['emoji']} {p['title']}",
-            "Priority": p["priority"],
-            "Linguistic / Q&A Cues": ", ".join(p["text_cues"]),
-            "Observed Sleep & Activity Signature": p["sensor_signature"],
-        }
-        for p in DISORDER_PROFILES.values()
-    ]
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    with c_right:
+        with st.form("contact_message_form", clear_on_submit=True):
+            c_name = st.text_input("Your Name (optional)", placeholder="e.g., Alex", key="contact_name")
+            c_email = st.text_input("Your Email Address", placeholder="you@example.com", key="contact_email")
+            c_topic = st.selectbox(
+                "Topic",
+                ["General Question", "Feedback & Suggestions", "Condition Guide Question", "Report an Issue"],
+                key="contact_topic",
+            )
+            c_msg = st.text_area(
+                "Message for Us",
+                height=115,
+                placeholder="Share your thoughts, feedback, or question with our team...",
+                key="contact_message",
+            )
+            submitted = st.form_submit_button("📩 Send Message", type="primary")
+            if submitted:
+                if not c_msg.strip():
+                    st.warning("Please enter a short message before sending.")
+                elif c_email.strip() and "@" not in c_email:
+                    st.warning("Please enter a valid email address (or leave it blank).")
+                else:
+                    _save_contact_message(c_name, c_email, c_topic, c_msg)
+                    st.success("✅ Thank you! Your message has been saved for our team.")
+                    mailto_body = quote(
+                        f"From: {c_name.strip() or 'MindTwin-MD User'} ({c_email.strip() or 'No reply email'})\n\n{c_msg.strip()}"
+                    )
+                    mailto_url = f"mailto:{CONTACT_EMAIL}?subject={quote('[MindTwin-MD] ' + c_topic)}&body={mailto_body}"
+                    st.markdown(f"👉 [**Click here to also send directly via your Email app**]({mailto_url})")
 
 
 def main():
@@ -787,19 +848,17 @@ def main():
     if privacy_mode == "Omit Occupation (Privacy)":
         active_sensors["occupation"] = "Unknown"
 
-    # Header Banner
-    st.title("🧠 MindTwin-MD")
-    st.markdown("**Calm, Explainable Multimodal Mental Health Screening & 2-Week Recovery Companion**")
-    st.caption("⚠️ Early risk-screening aid built for research & self-reflection — not a clinical diagnosis tool.")
-
     latest_result = st.session_state.get("latest_result", None)
+
+    # Template-inspired clean white, forest-pine & zesty-lime split hero header
+    render_lemon_hero(selected_theme, latest_result=latest_result, active_sensors=active_sensors)
 
     tab1, tab2, tab3, tab4 = st.tabs(
         [
             "📝 25-Question Assessment",
             "🌿 Remedies, Effects & Calm Space",
             "📅 2-Week Progress & Baseline",
-            "🔬 Model Overview & Disorder Logic",
+            "📚 Conditions & Contact Us",
         ]
     )
 
@@ -810,7 +869,7 @@ def main():
     with tab3:
         render_tab_two_week_progress(latest_result)
     with tab4:
-        render_tab_model_overview(results_df, latest_result)
+        render_tab_conditions_and_contact(latest_result)
 
 
 if __name__ == "__main__":
