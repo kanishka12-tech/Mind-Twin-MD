@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+checkins_history.json
+mindtwin_ui_and_paper_bundle.zip
+.streamlit/secrets.toml

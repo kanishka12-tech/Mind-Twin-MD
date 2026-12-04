@@ -1,0 +1,49 @@
+{
+  "num_cols": [
+    "has_text",
+    "sl_sleep_duration",
+    "sl_sleep_efficiency",
+    "sl_rem_sleep_percentage",
+    "sl_deep_sleep_percentage",
+    "sl_light_sleep_percentage",
+    "sl_bedtime_sin",
+    "sl_bedtime_cos",
+    "sc_screen_hours",
+    "act_steps",
+    "act_distance_km",
+    "act_calories_burned",
+    "act_active_minutes",
+    "act_sleep_hours",
+    "act_water_intake_liters"
+  ],
+  "feature_cols": [
+    "text",
+    "sc_occupation",
+    "has_text",
+    "sl_sleep_duration",
+    "sl_sleep_efficiency",
+    "sl_rem_sleep_percentage",
+    "sl_deep_sleep_percentage",
+    "sl_light_sleep_percentage",
+    "sl_bedtime_sin",
+    "sl_bedtime_cos",
+    "sc_screen_hours",
+    "act_steps",
+    "act_distance_km",
+    "act_calories_burned",
+    "act_active_minutes",
+    "act_sleep_hours",
+    "act_water_intake_liters"
+  ],
+  "classes": [
+    "anxiety",
+    "depression",
+    "insomnia",
+    "normal",
+    "ptsd",
+    "stress",
+    "suicidal"
+  ],
+  "confidence_threshold": 0.6,
+  "test_macro_f1": 0.6892
+}

@@ -1,0 +1,6 @@
+model,validation_macro_f1,test_macro_f1
+Chiong-inspired Linear SVM,0.4351,0.4006
+Feng-inspired Random Forest,0.6205,0.6392
+Pourkeyvan-inspired DistilBERT,0.6169,0.6421
+Combined TF-IDF + Structured Logistic Regression,0.6195,0.6892
+Balanced Structured Random Forest,0.6329,0.666
